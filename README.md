@@ -1,257 +1,250 @@
 # Visual Question Answering (VQA)
 
-Progetto di **Machine Learning** per la riproduzione del modello proposto nel paper  
-[Visual Question Answering]
+Machine Learning project for reproducing the model proposed in the paper  
+[Visual Question Answering](https://arxiv.org/pdf/1505.00468).
 
 ---
 
-## Introduzione
-Il compito della Visual Question Answering (VQA) prevede la generazione di una risposta testuale
-data un’immagine e una domanda in linguaggio naturale. Questo problema richiede l’integrazione
-di competenze sia visive che linguistiche da parte del modello, rappresentando un esempio di task
-multimodale. L’obiettivo di questo progetto consiste nella riproduzione del modello proposto da
-nel [paper](https://arxiv.org/pdf/1505.00468)   di riferimento.
+## Introduction
+The task of Visual Question Answering (VQA) involves generating a textual response
+given an image and a question in natural language. This problem requires the integration
+of both visual and linguistic skills on the part of the model, representing an example of a
+multimodal task. The objective of this project is to reproduce the model proposed by
+in the reference paper.
 
 ---
 
-## Dataset e Preprocessing
-Il dataset utilizzato per questo progetto è la versione VQA v1.0, basata sul dataset COCO 2014.
-Il set completo include 123.287 immagini (82.783 nel training set e 40.504 nel validation set,
-accompagnate da più di 750.000 domande, ciascuna associata a 10 risposte annotate da persone
-reali.
+## Dataset and Preprocessing
+The dataset used for this project is VQA v1.0, based on the COCO 2014 dataset.
+The complete set includes 123,287 images (82,783 in the training set and 40,504 in the validation set),
+accompanied by more than 750,000 questions, each associated with 10 answers annotated by real people.
 
-Per vincoli computazionali legati all’utilizzo della versione gratuita di Google Colab e di
-archiviazione (legati alla memoria limitata dello spazio di archiviazione di Google Drive), si è
-optato per la selezione di un sottoinsieme di 10.000 immagini. Si è cercato di mantenere la miglior
-rappresentatività del dataset originale, pur contenendo i tempi di esecuzione e l’occupazione della
-memoria durante l’addestramento dei modelli.
-Il dataset è organizzato attraverso due file in formato JSON distinti:
-- **questions.json**: contiene, per ciascun esempio, il testo della domanda, un id della domanda
-(question id) e dell’immagine a cui si riferisce. Questo file permette di associare ogni
-domanda all’immagine corrispondente nel dataset COCO.  
-- **annotations.json**: per ogni question id, fornisce un insieme di 10 risposte. Include anche
-informazioni aggiuntive come il tipo di risposta.
+Due to computational constraints related to the use of the free version of Google Colab and
+storage (related to the limited memory of Google Drive storage space), we
+opted to select a subset of 10,000 images. We tried to maintain the best
+representativeness of the original dataset, while limiting execution times and memory usage
+during model training.
+The dataset is organized into two separate JSON files:
+- **questions.json**: contains, for each example, the text of the question, a question ID
+and the image to which it refers. This file allows each
+question to be associated with the corresponding image in the COCO dataset.  
+- **annotations.json**: for each question id, it provides a set of 10 answers. It also includes
+additional information such as the type of answer.
 
-Da *questions.json* è stato estratto il testo delle domande insieme all’immagine di riferimento,
-mentre da annotations.json sono state recuperate le 10 risposte fornite. Tra queste risposte,
-è stata selezionata automaticamente quella più frequente, utilizzata poi come label finale per
-ciascun esempio.
+The text of the questions was extracted from *questions.json* together with the reference image,
+while the 10 answers provided were retrieved from annotations.json. Among these answers,
+the most frequent one was automatically selected and then used as the final label for
+each example.
 
-A partire dal sottoinsieme di 10.000 immagini selezionate dal dataset originale, sono stati
-estratti in totale 52.734 esempi, ciascuno composto da una tripla: immagine, domanda e risposta.
-Questo numero riflette il fatto che una singola immagine può essere associata a più domande
-diverse.
+Starting from the subset of 10,000 images selected from the original dataset, a total of 52,734 examples were extracted, each consisting of a triple: image, question, and answer.
+This number reflects the fact that a single image can be associated with several different questions.
 
-Successivamente, è stato effettuato un filtraggio basato sulla frequenza delle risposte. In
-particolare, sono state mantenute solo le domande la cui risposta corrisponde a una delle 1.500
-risposte più frequenti all’interno del dataset effettivamente utilizzato. In questo modo si può
-convertire il problema in una classificazione multi-classe, riducendo allo stesso tempo la rumor-
-osità dovuta a risposte poco rappresentate. Dopo questa selezione, il dataset è stato ridotto a
-48.033 esempi complessivi.
+Subsequently, filtering was performed based on the frequency of responses. In
+particular, only questions whose answers corresponded to one of the 1,500
+most frequent responses within the dataset actually used were retained. In this way, the problem can be
+converted into a multi-class classification, while reducing the noise
+caused by underrepresented responses. After this selection, the dataset was reduced to
+a total of 48,033 examples.
 
-Il preprocessing testuale ha previsto la tokenizzazione di tutte le domande. Il testo è stato
-trasformato in sequenze di interi che rappresentano gli indici dei token, e ogni sequenza è stata
-troncata/completata tramite padding a una lunghezza massima di 20 parole. Complessivamente,
-il vocabolario appreso dal tokenizer contiene 6.971 parole uniche.
+Text preprocessing involved tokenizing all questions. The text was
+transformed into sequences of integers representing token indices, and each sequence was
+truncated/padded to a maximum length of 20 words. Overall,
+the vocabulary learned by the tokenizer contains 6,971 unique words.
 
-Per quanto riguarda le risposte, ogni esempio è stato associato a una sola label, scelta come
-la risposta più frequente tra le dieci fornite dagli annotatori nel dataset originale. Le risposte
-sono quindi state codificate come interi e infine trasformate in one-hot vector di lunghezza 1.500
-(corrispondente al numero di classi selezionate).
+As for the responses, each example was associated with a single label, chosen as
+the most frequent response among the ten provided by the annotators in the original dataset. The responses
+were then encoded as integers and finally transformed into one-hot vectors of length 1,500
+(corresponding to the number of classes selected).
 
-Per la rappresentazione semantica delle parole, è stato utilizzato il modello di embedding
-GloVe preaddestrato, che associa ad ogni parola un vettore.
+For the semantic representation of words, the pre-trained GloVe embedding model was used, which associates a vector with each word.
 
-Sulla parte visiva, ogni immagine è stata preprocessata (ridimensionata a 244x244 e normal-
-izzata) e passata attraverso la rete convoluzionale VGG16 preaddestrata sul dataset ImageNet.
-Dalla rete è stato estratto il vettore di attivazione del livello fully connected. Questo vettore
-rappresenta una descrizione dell’immagine, contenente informazioni semantiche apprese durante
-il training su ImageNet.
+On the visual side, each image was pre-processed (resized to 244x244 and normalized) and passed through the VGG16 convolutional network pre-trained on the ImageNet dataset.
 
-Per ottimizzare i tempi di esecuzione e ridurre i costi computazionali durante il training dei
-modelli VQA, il vettore delle feature è stato calcolato una sola volta per ciascuna immagine e poi
-salvato su disco. In questo modo, durante le fasi successive del progetto, non è stato necessario
-riprocessare le immagini ogni volta, rendendo il flusso di lavoro molto più efficiente e compatibile
-con i limiti di memoria e tempo della piattaforma.
+The activation vector of the fully connected layer was extracted from the network. This vector represents a description of the image, containing semantic information learned during training on ImageNet.
+The activation vector of the fully connected layer was extracted from the network. This vector
+represents a description of the image, containing semantic information learned during
+training on ImageNet.
 
-Le domande più frequenti sono di tipo "What is...", "How many..." e "Is there...", che ri-
-flettono una distribuzione bilanciata tra domande descrittive, quantitative e binarie. Le risposte
-risultano fortemente sbilanciate verso termini brevi e ad alta frequenza: oltre l’89% delle risposte
-è costituito da una sola parola, con termini come “yes”, “no”, “2”, “white” e “man” tra i più comuni.
+To optimize execution times and reduce computational costs during the training of
+VQA models, the feature vector was calculated only once for each image and then
+saved to disk. In this way, during the subsequent phases of the project, it was not necessary to
+reprocess the images each time, making the workflow much more efficient and compatible
+with the memory and time limitations of the platform.
+
+The most frequently asked questions are of the type “What is...”, “How many...” and “Is there...”, reflecting
+a balanced distribution between descriptive, quantitative, and binary questions. The answers
+are heavily skewed toward short, high-frequency terms: over 89% of the answers
+consist of a single word, with terms such as “yes,” “no,” “2,” “white,” and “man” among the most common.
 
 ![alt text](https://i.imgur.com/pPf4zVE.png)
 ![alt text](https://i.imgur.com/3YCybHs.png)
 ![alt text](https://i.imgur.com/zoHkoUR.png)
 
 
-## Modelli Implementati
+## Implemented Models
 
 ### 🔹 BoW Q + I
-In questo primo modello, le domande vengono rappresentate con una media degli embedding
-GloVe delle parole che le compongono, ottenendo un vettore denso fisso (Bag of Words). Il
-vettore viene poi concatenato direttamente con le feature visive dell’immagine. L’input risultante
-viene passato a un layer FC di dimensione 1024 con funzione di attivazione tanh. Viene infine
-applicato un layer di dropout e un output layer con softmax sulle 1.500 classi di risposta. 
+In this first model, questions are represented by an average of the GloVe embeddings
+of the words that compose them, obtaining a fixed dense vector (Bag of Words). The
+vector is then concatenated directly with the visual features of the image. The resulting input
+is passed to a 1024-dimensional FC layer with a tanh activation function. Finally,
+a dropout layer and an output layer with softmax are applied to the 1,500 response classes. 
 
 ### 🔹 LSTM Q + I
-Il secondo modello introduce una componente sequenziale per la domanda. In questo caso, la
-sequenza tokenizzata della domanda viene passata attraverso un layer di embedding GloVe e
-successivamente a una rete LSTM con 512 unità. In parallelo, le feature dell’immagine vengono
-proiettate in uno spazio di dimensione 512 tramite un layer FC. I due vettori vengono poi
-combinati tramite moltiplicazione elemento per elemento. Il risultato viene elaborato da un
-layer FC di dimensione 1024, seguito da dropout e softmax finale.
+The second model introduces a sequential component for the question. In this case, the
+tokenized sequence of the question is passed through a GloVe embedding layer and
+then to an LSTM network with 512 units. In parallel, the image features are
+projected into a 512-dimensional space via an FC layer. The two vectors are then
+combined via element-wise multiplication. The result is processed by a
+1024-dimensional FC layer, followed by dropout and final softmax.
 
 ### 🔹 Deep LSTM Q + I
-Nel terzo modello, dopo l’embedding GloVe, la sequenza testuale viene processata da due layer
-LSTM in cascata, ciascuno con 512 unità. Il vettore finale, rappresentante l’output dell’ultimo
-LSTM, viene trasformato da un layer FC a 1024 dimensioni. La fusione tra rappresentazioni
-testuali e visive avviene come nel modello precedente tramite moltiplicazione elemento per ele-
-mento. Il vettore risultante viene poi elaborato da una rete FC composta da due layer consecutivi
-da 1024 unità ciascuno, entrambi seguiti da dropout. Infine, si applica un layer softmax per la
-classificazione. 
+In the third model, after GloVe embedding, the text sequence is processed by two cascaded LSTM layers, each with 512 units. The final vector, representing the output of the last LSTM, is transformed by a 1024-dimensional FC layer. The fusion between textual and visual representations
+takes place as in the previous model by element-by-element multiplication.
+The resulting vector is then processed by an FC network consisting of two consecutive layers
+of 1024 units each, both followed by dropout. Finally, a softmax layer is applied for
+classification. 
 
 ---
 
-## Strategia di Valutazione
-Data la dimensione relativamente ridotta del dataset a disposizione rispetto a quello del paper, è
-stato molto importante adottare una strategia che massimizzasse l’utilizzo dei dati per il training.
-Per questo motivo è stata implementata una procedura di cross-validation stratificata a 5 fold,
-con l’obiettivo di ridurre al minimo la varianza nei risultati e contenere il rischio di overfitting.
-Per lo stesso motivo sono stati implementati dropout e regolarizzazione L2.
+## Evaluation Strategy
+Given the relatively small size of the available dataset compared to that of the paper, it was
+very important to adopt a strategy that maximized the use of data for training.
+For this reason, a 5-fold stratified cross-validation procedure was implemented,
+with the aim of minimizing variance in the results and limiting the risk of overfitting.
+For the same reason, dropout and L2 regularization were implemented.
 
-Invece nel codice non è stato implementato il meccanismo di early stopping, al fine di man-
-tenere costante il numero di epoche in tutti i fold in modo da poter confrontare in maniera
-uniforme le curve di apprendimento. Il numero di epoche per ciascun modello è stato regolato
-manualmente.
+However, the early stopping mechanism was not implemented in the code in order to
+keep the number of epochs constant in all folds so that the learning curves could be compared
+uniformly. The number of epochs for each model was adjusted
+manually.
 
-Durante ogni ciclo di addestramento, il modello è stato valutato alla fine di ogni epoca cal-
-colando la metrica di accuracy sul fold corrente.
-Al termine della cross-validation, per ogni modello sono state tracciate le curve relative alla
-funzione di loss e all’accuracy. I valori mostrati sono le medie sui 5 fold.
+During each training cycle, the model was evaluated at the end of each epoch by
+calculating the accuracy metric on the current fold.
+At the end of cross-validation, the curves relating to the
+loss function and accuracy were plotted for each model. The values shown are the averages over the 5 folds.
 
 ---
 
-## Confronto dei Modelli
+## Comparison of Models
 
-Ogni modello è stato addestrato più volte, variando progressivamente alcuni iperparametri al fine
-di migliorarne le prestazioni e contenerne l’overfitting. Verranno mostrate due configurazioni per
-ciascun modello: la configurazione iniziale, usata come punto di partenza, e la configurazione
-finale, risultata ottimale al termine delle sperimentazioni.
-Le configurazioni intermedie non vengono riportate in dettaglio in quanto il loro numero e i
-parametri variati differiscono da modello a modello.
+Each model was trained several times, progressively varying certain hyperparameters in order to
+improve performance and limit overfitting. Two configurations will be shown for
+each model: the initial configuration, used as a starting point, and the final configuration,
+which proved to be optimal at the end of the experiments.
+The intermediate configurations are not reported in detail as their number and the
+parameters varied differ from model to model.
 
 - ## **BoW Q + I** 
 
-| Parametro        | Configurazione iniziale | Configurazione finale |
+| Parameter        | Initial Configuration | Final Configuration |
 |----------------|---------------|-----------------|
 | **Dropout**  | 0.35          | 0.4 |
-| **Epoche** | 25          | 20 |
+| **Epochs** | 25          | 20 |
 | **Batch size**  | 512          | 512 |
-| **Regolarizzazione L2**  | Si          | No |
+| **L2 regularization**  | Si          | No |
 
 ![alt text](https://i.imgur.com/8jhmq4P.png)
 
-Sin da subito si nota un chiaro overfitting: l’accuratezza sul training set cresce in modo
-costante fino a superare il 50%, mentre quella sul validation set si stabilizza precocemente
-attorno al 25%, con leggere oscillazioni e senza miglioramenti significativi. La funzione di
-loss segue un andamento coerente: la perdita sul training set diminuisce costantemente,
-mentre la perdita sul validation set si appiattisce e mostra un’inversione di tendenza nelle
-ultime epoche, indice di una scarsa generalizzazione.
+Right from the start, clear overfitting is evident: accuracy on the training set grows steadily
+until it exceeds 50%, while accuracy on the validation set stabilizes early on
+at around 25%, with slight fluctuations and no significant improvements. The loss function
+follows a consistent trend: the loss on the training set decreases steadily,
+while the loss on the validation set flattens out and shows a reversal in the
+latest epochs, indicating poor generalization.
 
-Sulla base di queste osservazioni, la configurazione è stata modificata per contrastare
-l’overfitting. Il dropout è stato aumentato, mentre la regolarizzazione L2 è stata disat-
-tivata poiché non mostrava benefici concreti nei vari test. Inoltre, il numero di epoche è
-stato ridotto a 20, così da interrompere l’addestramento prima che il modello iniziasse a
-sovradattarsi ai dati di training.
+Based on these observations, the configuration was modified to counteract
+overfitting. Dropout was increased, while L2 regularization was disabled
+as it showed no concrete benefits in the various tests. In addition, the number of epochs was
+reduced to 20 in order to stop training before the model began to
+overfit the training data.
 
 ![alt text](https://i.imgur.com/5WEPCtB.png)
 
-Nei grafici della configurazione finale si osserva una crescita più equilibrata tra accuracy di
-training e validation, con un valore finale di accuratezza sul validation set vicino al 28%.
-Anche la funzione di loss appare più stabile.
+The graphs of the final configuration show a more balanced growth between training and validation accuracy, with a final accuracy value on the validation set close to 28%.
+The loss function also appears more stable.
+The final configuration is shown in the following graph.
 
 - ## **LSTM Q + I** 
 
-| Parametro        | Configurazione iniziale | Configurazione finale |
+| Parameter        | Initial Configuration | Final Configuration |
 |----------------|---------------|-----------------|
 | **Dropout**  | 0.5          | 0.45 |
-| **Epoche** | 22          | 12 |
+| **Epochs** | 22          | 12 |
 | **Batch size**  | 256          | 256 |
-| **Regolarizzazione L2**  | Si          | No |
+| **L2 regularization**  | Si          | No |
 
 ![alt text](https://i.imgur.com/oJYAsLW.png)
 
-I grafici confermano che il modello apprende rapidamente sul training set, ma la curva sul
-validation set si stabilizza intorno al 39%, mostrando segni di overfitting a partire dalla
-seconda metà del training. Anche la funzione di loss evidenzia una perdita di generaliz-
-zazione, la val loss smette di migliorare dopo circa 10 epoche e inizia lentamente a risalire,
-mentre la train loss continua a calare.
+The graphs confirm that the model learns quickly on the training set, but the curve on the
+validation set stabilizes around 39%, showing signs of overfitting starting from the
+second half of the training. The loss function also shows a loss of generalization: the
+val loss stops improving after about 10 epochs and slowly begins to rise again,
+while the train loss continues to decline.
 
 ![alt text](https://i.imgur.com/JokHcPZ.png)
 
-Si è deciso di ridurre il dropout a 0.45 visto che il valore iniziale risultava troppo pe-
-nalizzante. Con un dropout troppo elevato la rete fatica a consolidare pattern stabili,
-soprattutto con un dataset relativamente piccolo (come in questo caso). Il batch size è
-stato mantenuto invariato a 256, in quanto si era dimostrato adeguato per la stabilità
-dell’ottimizzazione e per i vincoli di memoria della GPU. Anche la regolarizzazione L2 è
-stata mantenuta attiva, poiché contribuiva a contenere l’overfitting.
+It was decided to reduce the dropout to 0.45, as the initial value was too penalizing.
+With too high a dropout, the network struggles to consolidate stable patterns,
+especially with a relatively small dataset (as in this case). The batch size was
+kept unchanged at 256, as it had proven adequate for the stability
+of the optimization and for the memory constraints of the GPU. L2 regularization was also
+kept active, as it helped to contain overfitting.
 
-Inoltre, è stato ridotto il numero di epoche da 22 a 12. Questo perchè nella configurazione
-iniziale il modello tendeva a sovradattarsi dopo la decima epoca.
+In addition, the number of epochs was reduced from 22 to 12. This was because in the initial configuration,
+ the model tended to overfit after the tenth epoch.
 
-Nei grafici della configurazione finale si osserva una maggiore coerenza tra training e vali-
-dation. L’accuratezza sul validation set si avvicina al 36%, mentre la val loss si stabilizza
-dopo un rapido miglioramento iniziale, senza più crescere in modo significativo. Anche se
-l’accuratezza di training è più bassa rispetto alla configurazione iniziale, il modello mostra
-un comportamento più equilibrato e generalizza meglio.
+The graphs of the final configuration show greater consistency between training and validation.
+The accuracy on the validation set is close to 36%, while the val loss stabilizes
+after a rapid initial improvement, without growing significantly. Although
+the training accuracy is lower than in the initial configuration, the model shows
+more balanced behavior and generalizes better.
 
 - ## **Deep LSTM Q + I** 
 
-| Parametro        | Configurazione iniziale | Configurazione finale |
+| Parameter        | Initial Configuration | Final Configuration |
 |----------------|---------------|-----------------|
 | **Dropout**  | 0.5          | 0.55 |
-| **Epoche** | 16          | 16 |
+| **Epochs** | 16          | 16 |
 | **Batch size**  | 512          | 384 |
-| **Regolarizzazione L2**  | Si          | Si |
+| **L2 regularization**  | Si          | Si |
 
 ![alt text](https://i.imgur.com/D4ihl3F.png)
 
-Dai grafici si osserva che l’accuratezza sul training set cresce stabilmente, mentre la curva
-di validazione si stabilizza intorno al 26% già a metà addestramento. La loss sul validation
-set mostra una lieve risalita nelle ultime epoche, segno che il modello inizia a sovradattarsi.
+The graphs show that accuracy on the training set grows steadily, while the validation curve stabilizes at around 26% halfway through training. The loss on the validation set shows a slight increase in the last few epochs, a sign that the model is beginning to overfit.
 
 ![alt text](https://i.imgur.com/7vyJ9JL.png)
 
-Per migliorare la capacità di generalizzazione, il dropout è stato aumentato a 0.55 per
-rafforzare la regolarizzazione. Inoltre, il batch size è stato ridotto da 512 a 384 per per-
-mettere aggiornamenti dei pesi più frequenti per aggiungere una maggior "rumorosità". Il
-numero di epoche e la regolarizzazione L2 sono stati mantenuti invariati, poiché già adatti
-a contenere l’overfitting senza penalizzare troppo la convergenza.
+To improve generalization ability, dropout was increased to 0.55 to
+strengthen regularization. In addition, the batch size was reduced from 512 to 384 to
+allow for more frequent weight updates to add more “noise.” The
+number of epochs and L2 regularization were kept unchanged, as they were already suitable
+for containing overfitting without overly penalizing convergence.
 
-Si osserva una curva di accuracy di validazione più regolare e vicina a quella di training.
-Anche la funzione di loss mostra un miglior controllo, senza instabilità evidenti nelle ultime
-epoche.
+A more regular validation accuracy curve closer to that of training can be observed.
+The loss function also shows better control, with no obvious instability in the last
+epochs.
 
 ---
 
-## Inferenza e Risultati
-Durante la fase di training, alla fine vengono conservati i pesi del modello addestrato sull’ultimo
-fold, in modo da avere una versione “pronta all’uso” del modello anche dopo la chiusura della
-sessione su Google Colab. Ciò consente di effettuare test e inferenze in un secondo momento
-senza dover rieseguire l’intero processo di addestramento.
+## Inference and Results
+During the training phase, the weights of the model trained on the last fold are saved at the end,
+so that a “ready-to-use” version of the model is available even after the session on Google Colab has been closed.
+This allows testing and inference to be performed at a later time without having to re-run the entire training process.
+The inference function implemented allows a loaded image to be tested together with a question and returns the answer predicted by the model.
 
-La funzione di inferenza implementata consente di testare un’immagine caricata insieme a una
-domanda e restituendo la risposta predetta dal modello. Inoltre, in linea con quanto proposto
-anche nel paper di riferimento, è possibile effettuare test anche senza immagine, limitandosi alla
-sola domanda. In questo caso l’immagine viene sostituita da un vettore nullo.
+The implemented inference function allows you to test an image uploaded together with a
+question and return the answer predicted by the model. Furthermore, in line with what is proposed
+in the reference paper, it is also possible to perform tests without an image, limiting yourself to
+the question alone. In this case, the image is replaced by a null vector.
 
-I risultati ottenuti mostrano chiaramente che il modello LSTM è quello che fornisce le
-prestazioni migliori tra quelli implementati. A seguire si posiziona il modello BoW e infine
-il modello Deep LSTM. Nonostante la maggiore complessità architetturale, si è rivelato il meno
-efficace, le sue prestazioni sono attribuibili alla scarsità di dati disponibili rispetto alla capacità
-del modello, che tende a sovradattarsi e a generalizzare male.
+The results clearly show that the LSTM model provides the
+best performance among those implemented. Next is the BoW model and finally
+the Deep LSTM model. Despite its greater architectural complexity, it proved to be the least
+effective, its performance attributable to the scarcity of available data compared to the capacity
+of the model, which tends to overfit and generalize poorly.
 
-Il modello LSTM riesce a produrre predizioni sensate anche su immagini nuove, mentre gli
-altri modelli (in particolare il modello Deep LSTM) tendono a ricorrere a risposte frequenti e
-generiche (come “yes”, “2”, “white”) indipendentemente dal contenuto specifico dell’immagine o
-della domanda.
+The LSTM model is able to produce meaningful predictions even on new images, while the
+other models (in particular the Deep LSTM model) tend to resort to frequent and
+generic responses (such as “yes,” “2,” “white”) regardless of the specific content of the image or
+question.
